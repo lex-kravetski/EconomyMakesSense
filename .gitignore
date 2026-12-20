@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/Library/
+_decomp/
+.vs/
+.vscode/.ropeproject/
+*.user
+*.suo

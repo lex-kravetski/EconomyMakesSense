@@ -1,0 +1,60 @@
+.emsToolbarFallback{pointer-events:auto;width:40rem;height:40rem;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:20rem;cursor:pointer}
+.emsDialogPositioner{position:absolute;z-index:1000;pointer-events:auto;min-width:320rem;min-height:200rem}
+.emsNativePanel,.emsFallbackPanel{position:relative;width:100%;height:100%;box-sizing:border-box}
+.emsFallbackPanel{display:flex;flex-direction:column;background:rgba(30,32,46,.97);color:#f0f0f0;border:1rem solid rgba(255,255,255,.2);border-radius:8rem;box-shadow:0 12rem 32rem rgba(0,0,0,.55);overflow:hidden}
+.emsFallbackHeader{display:flex;flex:0 0 auto;align-items:center;width:100%;min-width:0}
+.emsDialogHeader{display:flex;flex:1 1 auto;align-items:center;align-self:stretch;width:100%;min-width:0;min-height:38rem;box-sizing:border-box;padding:0 12rem;cursor:move;user-select:none}
+.emsDialogHeaderTitle{display:block;min-width:0;text-align:left;font-size:16rem;font-weight:700;letter-spacing:.5rem}
+.emsCloseButton{width:30rem;height:30rem;margin:4rem;border:0;border-radius:4rem;background:transparent;color:#eee;font-size:24rem;line-height:22rem;cursor:pointer}
+.emsCloseButton:hover{background:rgba(255,90,90,.45)}
+.emsDialogBody{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;box-sizing:border-box;padding:10rem 12rem 14rem;color:rgba(255,255,255,.86);overflow:hidden}
+.emsTabBar{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:space-between;gap:12rem;margin:0 4rem 10rem;border-bottom:1rem solid rgba(190,222,236,.2)}
+.emsTabList{display:flex;flex:0 0 auto;min-width:max-content;align-items:center;gap:5rem}
+.emsHeaderActions{display:flex;flex:0 0 auto;align-items:center;gap:10rem;margin-bottom:3rem}
+.emsRealtimeControl{display:flex;align-items:center;gap:5rem;white-space:nowrap}
+.emsRefreshButton{min-width:92rem!important;background:#12324b!important;border:1rem solid rgba(102,194,220,.58)!important;color:#eaf7fc!important}
+.emsTab{min-width:120rem;margin:5rem 2rem 0!important;background:#08264b!important;border:2rem solid #55bfd9!important;color:rgba(255,255,255,.98)!important}
+.emsTabSelected{background:#138b6a!important;border-color:#48d6a0!important}
+.emsGameButton{font-size:14rem;padding:6rem 14rem}
+.emsPage{flex:1 1 auto;min-height:0;padding:16rem 18rem;background:rgba(40,76,98,.32);border-radius:4rem;overflow:auto}
+.emsPage h2{margin:0 0 10rem;color:#fff;font-size:calc(var(--ems-font-scale,1)*18rem)}
+.emsPage p{margin:0;color:rgba(235,244,249,.78);font-size:calc(var(--ems-font-scale,1)*14rem);line-height:1.5}
+.emsResizeCorner{position:absolute;bottom:0;z-index:100;width:24rem;height:24rem;pointer-events:auto}
+.emsResizeLeft{left:0;cursor:nesw-resize}
+.emsResizeRight{right:0;cursor:nwse-resize}
+.emsNumericEditor{display:flex;align-items:center;gap:4rem;min-width:180rem}
+.emsDragValue,.emsDragFallback{display:flex;align-items:center;justify-content:center;min-width:32rem;height:28rem;color:#a8d9e9;cursor:ew-resize}
+.emsStepButton{min-width:30rem!important;height:30rem!important;padding:0!important;background:#08264b!important;border:1rem solid #55bfd9!important;color:#fff!important;font-size:calc(var(--ems-font-scale,1)*18rem)!important}
+.emsNumberInput{width:90rem;height:30rem;box-sizing:border-box;padding:2rem 6rem;border:1rem solid rgba(180,220,238,.45);border-radius:3rem;background:rgba(8,22,34,.72);color:#fff;text-align:center;font-size:calc(var(--ems-font-scale,1)*14rem)}
+.emsFilterBar{display:flex;flex:0 0 auto;align-items:center;gap:6rem;margin:0 4rem 8rem}
+.emsFilter{min-width:104rem!important;background:#12324b!important;border:1rem solid rgba(102,194,220,.58)!important;color:#eaf7fc!important}
+.emsFilterSelected{background:#176e63!important;border-color:#66d8b2!important}
+.emsPage{display:flex;flex:1 1 auto;min-width:0;min-height:0;flex-direction:column;padding:8rem 10rem;background:rgba(40,76,98,.26);border-radius:4rem;overflow:hidden}
+.emsTableViewport{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden}
+.emsTableHeaderViewport{flex:0 0 auto;min-width:0;width:100%;overflow:hidden}
+.emsTableHeaderContent{width:100%}
+.emsTableScroller{display:block;flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden}
+.emsTableScroller.emsNativeScrollable{overflow:hidden}
+.emsDataTable{display:flex;flex-direction:column;width:100%;font-size:inherit;color:rgba(245,249,252,.92)}
+.emsTableHeader,.emsTableRow{display:flex;flex:0 0 auto;flex-direction:row;align-items:stretch;width:100%}
+.emsTableBody{display:flex;flex-direction:column;width:100%}
+.emsTableCategory{flex:0 0 auto;width:100%;box-sizing:border-box;padding:8rem 10rem;background:rgba(48,91,112,.92);border-bottom:1rem solid rgba(190,222,236,.22);color:#fff;font-weight:700}
+.emsTableHeading,.emsTableCell{box-sizing:border-box;min-width:0;padding:7rem 8rem;border-right:1rem solid rgba(196,224,235,.09);border-bottom:1rem solid rgba(196,224,235,.1);overflow:hidden}
+.emsTableHeading{display:flex;align-items:center;justify-content:space-between;gap:6rem;text-align:left;white-space:nowrap;background:rgba(17,53,73,.98);color:#fff;font-size:inherit;font-weight:700;cursor:pointer}
+.emsTableHeading:hover,.emsTableHeadingSorted{background:rgba(23,82,99,.98)}
+.emsSortMark{flex:0 0 auto;color:#9ee8dc;font-size:.77em}
+.emsTableCell{display:flex;align-items:center;background:rgba(21,36,50,.72)}
+.emsTableRowAlt .emsTableCell{background:rgba(34,50,65,.72)}
+.emsResourceCell{display:flex;align-items:center;gap:7rem;min-width:0;white-space:nowrap}
+.emsResourceCell span{flex:0 0 auto;overflow:visible;text-overflow:clip}
+.emsResourceIcon,.emsRecipeIcon{width:24rem;height:24rem;flex:0 0 auto;object-fit:contain}
+.emsResourceIconTooltipTarget{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;cursor:help}
+.emsResourceTooltip{padding:5rem 8rem;color:#fff;white-space:nowrap}
+.emsRecipeList{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0}
+.emsRecipe{display:inline-flex;align-items:center;flex-wrap:nowrap;gap:2rem;line-height:1.3}
+.emsRecipeTerm{white-space:pre}
+.emsTableCell-inputPerMonth,.emsTableCell-from,.emsTableCell-to{align-items:flex-start}
+.emsTableRecipeRow .emsTableCell{background:rgba(16,30,42,.68)}
+.emsTableRecipeRow.emsTableRowAlt .emsTableCell{background:rgba(28,43,56,.68)}
+.emsTableCell-productionPerMonthPerWorker{white-space:pre-line}
+.emsTableEmpty{flex:0 0 auto;padding:18rem;color:rgba(235,244,249,.72);text-align:center}
