@@ -30,6 +30,7 @@ namespace EconomyMakesSense
                 UIManager.defaultUISystem.AddHostLocation("economymakessense", modPath);
 
             updateSystem.UpdateAt<EconomyMakesSenseUISystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateAt<EconomyMonthlyCollectorSystem>(SystemUpdatePhase.GameSimulation);
             Log.Info("UI system registered.");
         }
 

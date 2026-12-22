@@ -8,9 +8,12 @@
 .emsCloseButton{width:30rem;height:30rem;margin:4rem;border:0;border-radius:4rem;background:transparent;color:#eee;font-size:24rem;line-height:22rem;cursor:pointer}
 .emsCloseButton:hover{background:rgba(255,90,90,.45)}
 .emsDialogBody{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;box-sizing:border-box;padding:10rem 12rem 14rem;color:rgba(255,255,255,.86);overflow:hidden}
-.emsTabBar{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:space-between;gap:12rem;margin:0 4rem 10rem;border-bottom:1rem solid rgba(190,222,236,.2)}
+.emsTabBar{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:flex-start;gap:12rem;margin:0 4rem 5rem;border-bottom:1rem solid rgba(190,222,236,.2)}
 .emsTabList{display:flex;flex:0 0 auto;min-width:max-content;align-items:center;gap:5rem}
-.emsHeaderActions{display:flex;flex:0 0 auto;align-items:center;gap:10rem;margin-bottom:3rem}
+.emsCommonBar{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:12rem;margin:0 4rem 8rem;min-width:max-content}
+.emsCommonLeft{display:flex;flex:0 0 auto;align-items:center;gap:12rem}
+.emsTradePeriodControl{display:flex;flex:0 0 auto;align-items:center;gap:5rem}
+.emsHeaderActions{display:flex;flex:0 0 auto;align-items:center;gap:10rem}
 .emsRealtimeControl{display:flex;align-items:center;gap:5rem;white-space:nowrap}
 .emsRefreshButton{min-width:92rem!important;background:#12324b!important;border:1rem solid rgba(102,194,220,.58)!important;color:#eaf7fc!important}
 .emsTab{min-width:120rem;margin:5rem 2rem 0!important;background:#08264b!important;border:2rem solid #55bfd9!important;color:rgba(255,255,255,.98)!important}
@@ -27,6 +30,7 @@
 .emsStepButton{min-width:30rem!important;height:30rem!important;padding:0!important;background:#08264b!important;border:1rem solid #55bfd9!important;color:#fff!important;font-size:calc(var(--ems-font-scale,1)*18rem)!important}
 .emsNumberInput{width:90rem;height:30rem;box-sizing:border-box;padding:2rem 6rem;border:1rem solid rgba(180,220,238,.45);border-radius:3rem;background:rgba(8,22,34,.72);color:#fff;text-align:center;font-size:calc(var(--ems-font-scale,1)*14rem)}
 .emsFilterBar{display:flex;flex:0 0 auto;align-items:center;gap:6rem;margin:0 4rem 8rem}
+.emsCommonLeft .emsFilterBar{margin:0}
 .emsFilter{min-width:104rem!important;background:#12324b!important;border:1rem solid rgba(102,194,220,.58)!important;color:#eaf7fc!important}
 .emsFilterSelected{background:#176e63!important;border-color:#66d8b2!important}
 .emsPage{display:flex;flex:1 1 auto;min-width:0;min-height:0;flex-direction:column;padding:8rem 10rem;background:rgba(40,76,98,.26);border-radius:4rem;overflow:hidden}
@@ -49,12 +53,18 @@
 .emsResourceCell span{flex:0 0 auto;overflow:visible;text-overflow:clip}
 .emsResourceIcon,.emsRecipeIcon{width:24rem;height:24rem;flex:0 0 auto;object-fit:contain}
 .emsResourceIconTooltipTarget{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;cursor:help}
+.emsResourceIconClickable{cursor:pointer;outline:none}
+.emsResourceIconClickable:focus-visible{border-radius:3rem;box-shadow:0 0 0 2rem rgba(100,225,190,.9)}
 .emsResourceTooltip{padding:5rem 8rem;color:#fff;white-space:nowrap}
 .emsRecipeList{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;min-width:0}
 .emsRecipe{display:inline-flex;align-items:center;flex-wrap:nowrap;gap:2rem;line-height:1.3}
 .emsRecipeTerm{white-space:pre}
+.emsTradeValueStack{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1rem;width:100%;min-height:2.5em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.emsTradeMoney{color:rgba(188,216,228,.76);font-size:.82em}
 .emsTableCell-inputPerMonth,.emsTableCell-from,.emsTableCell-to{align-items:flex-start}
 .emsTableRecipeRow .emsTableCell{background:rgba(16,30,42,.68)}
 .emsTableRecipeRow.emsTableRowAlt .emsTableCell{background:rgba(28,43,56,.68)}
+.emsTableRowFlash .emsTableCell,.emsTableCell.emsTableRowFlash{animation:emsResourceRowFlash 1.4s ease-out}
+@keyframes emsResourceRowFlash{0%,35%{box-shadow:inset 0 0 0 2rem rgba(75,226,181,.9)}100%{box-shadow:inset 0 0 0 0 transparent}}
 .emsTableCell-productionPerMonthPerWorker{white-space:pre-line}
 .emsTableEmpty{flex:0 0 auto;padding:18rem;color:rgba(235,244,249,.72);text-align:center}

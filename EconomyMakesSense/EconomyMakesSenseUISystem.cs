@@ -28,8 +28,17 @@ namespace EconomyMakesSense
         private ValueBinding<string> m_ActiveTab;
         private ValueBinding<string> m_ResourceFilter;
         private ValueBinding<string> m_PricesRows;
+        private ValueBinding<string> m_ThisMonthPricesRows;
+        private ValueBinding<string> m_LastMonthPricesRows;
         private ValueBinding<string> m_ProductionRows;
+        private ValueBinding<string> m_ThisMonthProductionRows;
+        private ValueBinding<string> m_LastMonthProductionRows;
+        private ValueBinding<string> m_TradeRows;
+        private ValueBinding<string> m_ThisMonthTradeRows;
+        private ValueBinding<string> m_LastTradeRows;
         private ValueBinding<bool> m_Realtime;
+        private ValueBinding<string> m_TradePeriod;
+        private ValueBinding<string> m_TradeMonthLabel;
         private EntityQuery m_ProcessQuery;
         private EntityQuery m_ResourceCategoryQuery;
         private EntityQuery m_TradeCostQuery;
@@ -47,6 +56,8 @@ namespace EconomyMakesSense
         private float m_OpenPauseCheckUntil;
         private readonly Dictionary<string, string> m_LastCatalogDiagnostics = new Dictionary<string, string>();
         private string m_LastUiDiagnostic;
+        private int m_LastObservedCalendarMonthKey = -1;
+        private string m_LastTradeMonthLabel;
         private ValueBinding<int> m_PricesDialogX;
         private ValueBinding<int> m_PricesDialogY;
         private ValueBinding<int> m_PricesDialogWidth;
@@ -59,6 +70,10 @@ namespace EconomyMakesSense
         private ValueBinding<int> m_StorageDialogY;
         private ValueBinding<int> m_StorageDialogWidth;
         private ValueBinding<int> m_StorageDialogHeight;
+        private ValueBinding<int> m_TradeDialogX;
+        private ValueBinding<int> m_TradeDialogY;
+        private ValueBinding<int> m_TradeDialogWidth;
+        private ValueBinding<int> m_TradeDialogHeight;
         private ValueBinding<int> m_DialogFontSize;
         private int m_LastDialogFontSize = -1;
 
@@ -121,8 +136,20 @@ namespace EconomyMakesSense
             AddBinding(m_ActiveTab = new ValueBinding<string>("economymakessense", "activeTab", settings?.ActiveTab ?? "prices"));
             AddBinding(m_ResourceFilter = new ValueBinding<string>("economymakessense", "resourceFilter", settings?.ResourceFilter ?? "all"));
             AddBinding(m_PricesRows = new ValueBinding<string>("economymakessense", "pricesRows", "[]"));
+            AddBinding(m_ThisMonthPricesRows = new ValueBinding<string>("economymakessense", "thisMonthPricesRows", "[]"));
+            AddBinding(m_LastMonthPricesRows = new ValueBinding<string>("economymakessense", "lastMonthPricesRows", "[]"));
             AddBinding(m_ProductionRows = new ValueBinding<string>("economymakessense", "productionRows", "[]"));
+            AddBinding(m_ThisMonthProductionRows = new ValueBinding<string>("economymakessense", "thisMonthProductionRows", "[]"));
+            AddBinding(m_LastMonthProductionRows = new ValueBinding<string>("economymakessense", "lastMonthProductionRows", "[]"));
+            AddBinding(m_TradeRows = new ValueBinding<string>("economymakessense", "tradeRows", "[]"));
+            AddBinding(m_ThisMonthTradeRows = new ValueBinding<string>("economymakessense", "thisMonthTradeRows", "[]"));
+            AddBinding(m_LastTradeRows = new ValueBinding<string>("economymakessense", "lastTradeRows", "[]"));
             AddBinding(m_Realtime = new ValueBinding<bool>("economymakessense", "realtime", settings?.Realtime ?? false));
+            string initialPeriod = settings?.TradePeriod;
+            if (initialPeriod != "average" && initialPeriod != "this" && initialPeriod != "last") initialPeriod = "average";
+            AddBinding(m_TradePeriod = new ValueBinding<string>("economymakessense", "tradePeriod", initialPeriod));
+            AddBinding(m_TradeMonthLabel = new ValueBinding<string>("economymakessense", "tradeMonthLabel", "Average"));
+            m_LastTradeMonthLabel = "Average";
             AddBinding(m_PricesDialogX = new ValueBinding<int>("economymakessense", "pricesDialogX", settings?.PricesDialogX ?? -1));
             AddBinding(m_PricesDialogY = new ValueBinding<int>("economymakessense", "pricesDialogY", settings?.PricesDialogY ?? -1));
             AddBinding(m_PricesDialogWidth = new ValueBinding<int>("economymakessense", "pricesDialogWidth", settings?.PricesDialogWidth ?? -1));
@@ -135,6 +162,10 @@ namespace EconomyMakesSense
             AddBinding(m_StorageDialogY = new ValueBinding<int>("economymakessense", "storageDialogY", settings?.StorageDialogY ?? -1));
             AddBinding(m_StorageDialogWidth = new ValueBinding<int>("economymakessense", "storageDialogWidth", settings?.StorageDialogWidth ?? -1));
             AddBinding(m_StorageDialogHeight = new ValueBinding<int>("economymakessense", "storageDialogHeight", settings?.StorageDialogHeight ?? -1));
+            AddBinding(m_TradeDialogX = new ValueBinding<int>("economymakessense", "tradeDialogX", settings?.TradeDialogX ?? -1));
+            AddBinding(m_TradeDialogY = new ValueBinding<int>("economymakessense", "tradeDialogY", settings?.TradeDialogY ?? -1));
+            AddBinding(m_TradeDialogWidth = new ValueBinding<int>("economymakessense", "tradeDialogWidth", settings?.TradeDialogWidth ?? -1));
+            AddBinding(m_TradeDialogHeight = new ValueBinding<int>("economymakessense", "tradeDialogHeight", settings?.TradeDialogHeight ?? -1));
             AddBinding(m_DialogFontSize = new ValueBinding<int>("economymakessense", "dialogFontSize", settings?.DialogFontSize ?? 100));
 
             AddBinding(new TriggerBinding("economymakessense", "toggleDialog", ToggleDialog));
@@ -146,6 +177,7 @@ namespace EconomyMakesSense
             AddBinding(new TriggerBinding<string>("economymakessense", "uiDiagnostic", ReportUiDiagnostic));
             AddBinding(new TriggerBinding("economymakessense", "refreshData", RefreshFromUi));
             AddBinding(new TriggerBinding<bool>("economymakessense", "setRealtime", SetRealtime));
+            AddBinding(new TriggerBinding<string>("economymakessense", "setTradePeriod", SetTradePeriod));
             Mod.Log.Info($"UI bindings registered: pricesRows={m_PricesRows.value?.Length ?? 0} chars, productionRows={m_ProductionRows.value?.Length ?? 0} chars.");
         }
 
@@ -153,6 +185,23 @@ namespace EconomyMakesSense
         {
             base.OnUpdate();
             UpdatePauseRefresh();
+            TimeSystem timeSystem = World.GetExistingSystemManaged<TimeSystem>();
+            if (timeSystem != null)
+            {
+                DateTime date = timeSystem.GetCurrentDateTime();
+                int monthKey = date.Year * 12 + date.Month;
+                if (m_DialogOpen.value)
+                    UpdateTradeMonthLabel(date, Mod.Settings?.TradePeriod);
+                if (m_LastObservedCalendarMonthKey < 0)
+                    m_LastObservedCalendarMonthKey = monthKey;
+                else if (monthKey != m_LastObservedCalendarMonthKey)
+                {
+                    m_LastObservedCalendarMonthKey = monthKey;
+                    m_NextRealtimeRefresh = UnityEngine.Time.realtimeSinceStartup + 3f;
+                    RefreshCatalog(collectWhenClosed: true, monthTransition: true);
+                    return;
+                }
+            }
             int fontSize = Math.Max(80, Math.Min(Mod.Settings?.DialogFontSize ?? 100, 200));
             if (fontSize != m_LastDialogFontSize)
             {
@@ -173,9 +222,9 @@ namespace EconomyMakesSense
             RefreshCatalog();
         }
 
-        private void RefreshCatalog(bool detailedDiagnostics = false)
+        private void RefreshCatalog(bool detailedDiagnostics = false, bool collectWhenClosed = false, bool monthTransition = false)
         {
-            if (!m_DialogOpen.value)
+            if (!m_DialogOpen.value && !collectWhenClosed)
             {
                 LogCatalogDiagnostic("refresh", "Skipped data collection because dialog is closed.");
                 return;
@@ -185,6 +234,8 @@ namespace EconomyMakesSense
             try
             {
                 LogCatalogDiagnostic("refresh", "Catalog refresh started.", detailedDiagnostics);
+                TimeSystem timeSystem = World.GetExistingSystemManaged<TimeSystem>();
+                DateTime date = timeSystem != null ? timeSystem.GetCurrentDateTime() : DateTime.MinValue;
                 ResourceSystem resourceSystem = World.GetExistingSystemManaged<ResourceSystem>();
                 PrefabSystem prefabSystem = World.GetExistingSystemManaged<PrefabSystem>();
                 LogCatalogDiagnostic("systems", $"ResourceSystem={resourceSystem != null}, PrefabSystem={prefabSystem != null}.", detailedDiagnostics);
@@ -199,13 +250,16 @@ namespace EconomyMakesSense
                 var resourceData = new Dictionary<Resource, ResourceData>();
                 var consumers = new Dictionary<Resource, bool>();
                 Dictionary<Resource, float> tradeCosts;
+                Dictionary<Resource, float> sellTradeCosts;
                 try
                 {
                     tradeCosts = GetAverageTradeCosts();
+                    sellTradeCosts = GetAverageTradeCosts(useSellCost: true);
                 }
                 catch (Exception exception)
                 {
                     tradeCosts = new Dictionary<Resource, float>();
+                    sellTradeCosts = new Dictionary<Resource, float>();
                     LogCatalogDiagnostic("trade-costs", "Lookup failed: " + exception, true);
                 }
                 var prices = new List<EconomyPriceRow>();
@@ -333,10 +387,15 @@ namespace EconomyMakesSense
                     priceRow.category = category;
                     priceRow.categoryOrder = GetResourceCategoryOrder(category);
                 }
-                string pricesJson = SerializePriceRows(prices);
                 LogCatalogDiagnostic("resources", $"Enum resources={enumResourceCount}, rows with icons={prices.Count}, missing prefabs/data={missingResourcePrefabCount}, skipped missing icons={missingIconCount}.", detailedDiagnostics);
-                LogCatalogDiagnostic("prices", $"Serialized {prices.Count} rows into {pricesJson.Length} chars; JSON starts '{pricesJson.Substring(0, Math.Min(80, pricesJson.Length))}'; publishing pricesRows.", detailedDiagnostics);
-                m_PricesRows.Update(pricesJson);
+                if (m_DialogOpen.value)
+                {
+                    string pricesJson = SerializePriceRows(prices);
+                    LogCatalogDiagnostic("prices", $"Serialized {prices.Count} rows into {pricesJson.Length} chars; JSON starts '{pricesJson.Substring(0, Math.Min(80, pricesJson.Length))}'; publishing pricesRows.", detailedDiagnostics);
+                    m_PricesRows.Update(pricesJson);
+                    m_ThisMonthPricesRows.Update(SerializePriceRows(GetMonthlyPriceRows(prices, false)));
+                    m_LastMonthPricesRows.Update(SerializePriceRows(GetMonthlyPriceRows(prices, true)));
+                }
 
                 int rawRecipeGroupsReduced = 0;
                 foreach (KeyValuePair<Resource, List<EconomyRecipe>> pair in new List<KeyValuePair<Resource, List<EconomyRecipe>>>(recipesByOutput))
@@ -402,6 +461,21 @@ namespace EconomyMakesSense
 
             var asMaterialPerMonth = new Dictionary<Resource, int>();
             var retailSellsPerMonth = new Dictionary<Resource, int>();
+            float atStoresShare = 1f;
+            if (productionStatistics != null)
+            {
+                CitySystem citySystem = World.GetExistingSystemManaged<CitySystem>();
+                if (citySystem != null && EntityManager.Exists(citySystem.City) && EntityManager.HasComponent<Population>(citySystem.City))
+                {
+                    int population = EntityManager.GetComponentData<Population>(citySystem.City).m_Population;
+                    const float defaultTrafficReduction = 0.0004f;
+                    const float defaultInPersonShoppingScale = 14f;
+                    const float defaultInPersonShoppingOffset = 3f;
+                    float trafficPopulation = Mathf.Sqrt(defaultTrafficReduction * population);
+                    atStoresShare = Mathf.Clamp01(defaultInPersonShoppingScale /
+                        Mathf.Max(1f, trafficPopulation * (trafficPopulation + defaultInPersonShoppingOffset)));
+                }
+            }
             if (productionStatistics != null)
             {
                 NativeArray<int2> consumptionProductions = productionStatistics.GetConsumptionProductions();
@@ -486,6 +560,14 @@ namespace EconomyMakesSense
                 }
                 recipesByOutput.TryGetValue(resource, out List<EconomyRecipe> recipes);
                 productionPerMonthByResource.TryGetValue(resource, out int productionPerMonth);
+                int retailSalesForTrade = retailSellsPerMonth.TryGetValue(resource, out int measuredRetailSales) ? measuredRetailSales : -1;
+                int netTrade = productionStatistics != null
+                    ? productionStatistics.GetCityResourceUsages(CityProductionStatisticSystem.CityResourceUsage.Consumer.ImportExport, resource)
+                    : 0;
+                int tradeImports = netTrade > 0 ? netTrade : 0;
+                int tradeExports = netTrade < 0 ? -netTrade : 0;
+                int atStoresPerMonth = retailSalesForTrade >= 0 ? Mathf.RoundToInt(retailSalesForTrade * atStoresShare) : -1;
+                int onlinePerMonth = retailSalesForTrade >= 0 ? retailSalesForTrade - atStoresPerMonth : -1;
                 inputsByOutput.TryGetValue(resource, out Dictionary<Resource, int> observedInputs);
                 var used = new List<EconomyResourceAmount>();
                 var inputResources = new List<EconomyResourceAmount>();
@@ -525,7 +607,15 @@ namespace EconomyMakesSense
                     categoryOrder = GetResourceCategoryOrder(resourceCategory),
                     productionPerMonth = productionStatistics != null && productionPerMonthByResource.ContainsKey(resource) ? productionPerMonth : -1,
                     asMaterialPerMonth = asMaterialPerMonth.TryGetValue(resource, out int materialUse) ? materialUse : -1,
-                    retailSellsPerMonth = retailSellsPerMonth.TryGetValue(resource, out int retailSales) ? retailSales : -1,
+                    retailSellsPerMonth = retailSalesForTrade,
+                    importPerMonth = productionStatistics != null ? tradeImports : -1,
+                    exportPerMonth = productionStatistics != null ? tradeExports : -1,
+                    atStoresPerMonth = atStoresPerMonth,
+                    onlinePerMonth = onlinePerMonth,
+                    industrialUnitPrice = resourceData[resource].m_Price.x,
+                    retailUnitPrice = resourceData[resource].m_Price.x + resourceData[resource].m_Price.y,
+                    buyTradeCostPerUnit = tradeCosts.TryGetValue(resource, out float buyCost) ? buyCost : 0f,
+                    sellTradeCostPerUnit = sellTradeCosts.TryGetValue(resource, out float sellCost) ? sellCost : 0f,
                     warehouseStored = warehouseStored.TryGetValue(resource, out int warehouseAmount) ? warehouseAmount : 0,
                     industrialStored = industrialStored.TryGetValue(resource, out int industryAmount) ? industryAmount : 0,
                     retailStored = retailStored.TryGetValue(resource, out int retailAmount) ? retailAmount : 0,
@@ -537,7 +627,8 @@ namespace EconomyMakesSense
                 });
             }
 
-                string productionJson = SerializeProductionRows(production);
+                if (monthTransition && date != DateTime.MinValue)
+                    LogCatalogDiagnostic("trade-history", $"Calendar month changed to {date:yyyy-MM}; month totals reset by EconomyMonthlyCollectorSystem.");
                 int rowsWithIcons = 0;
                 int rowsWithRecipes = 0;
                 foreach (EconomyProductionRow row in production)
@@ -545,10 +636,23 @@ namespace EconomyMakesSense
                     if (!string.IsNullOrEmpty(row.icon)) rowsWithIcons++;
                     if (row.recipes != null && row.recipes.Length > 0) rowsWithRecipes++;
                 }
-                LogCatalogDiagnostic("production", $"Serialized {production.Count} rows into {productionJson.Length} chars; JSON starts '{productionJson.Substring(0, Math.Min(80, productionJson.Length))}'; rows with icons={rowsWithIcons}, rows with recipes={rowsWithRecipes}; publishing productionRows.", detailedDiagnostics);
-                m_ProductionRows.Update(productionJson);
-                m_HasPublishedCatalog = true;
-                LogCatalogDiagnostic("publish", $"Published prices={prices.Count}, production={production.Count}, processPrefabs={processPrefabCount}, observedOutputs={productionPerMonthByResource.Count}.", detailedDiagnostics);
+                if (m_DialogOpen.value)
+                {
+                    string productionJson = SerializeProductionRows(production);
+                    string tradeJson = SerializeTradeRows(production);
+                    LogCatalogDiagnostic("production", $"Serialized {production.Count} rows into {productionJson.Length} chars; JSON starts '{productionJson.Substring(0, Math.Min(80, productionJson.Length))}'; rows with icons={rowsWithIcons}, rows with recipes={rowsWithRecipes}; publishing productionRows.", detailedDiagnostics);
+                    m_ProductionRows.Update(productionJson);
+                    m_ThisMonthProductionRows.Update(SerializeProductionRows(GetMonthlyProductionRows(production, false)));
+                    m_LastMonthProductionRows.Update(SerializeProductionRows(GetMonthlyProductionRows(production, true)));
+                    m_TradeRows.Update(tradeJson);
+                    m_ThisMonthTradeRows.Update(SerializeTradeRows(GetMonthlyTradeRows(production, false)));
+                    m_LastTradeRows.Update(SerializeTradeRows(GetMonthlyTradeRows(production, true)));
+                    UpdateTradeMonthLabel(date, Mod.Settings?.TradePeriod);
+                    m_HasPublishedCatalog = true;
+                    LogCatalogDiagnostic("publish", $"Published prices={prices.Count}, production={production.Count}, processPrefabs={processPrefabCount}, observedOutputs={productionPerMonthByResource.Count}.", detailedDiagnostics);
+                }
+                else
+                    LogCatalogDiagnostic("trade-history", $"Captured monthly Trade snapshot in the city's serializable data buffer: rows={production.Count}, month-transition={monthTransition}.", detailedDiagnostics);
             }
             catch (Exception exception)
             {
@@ -675,6 +779,10 @@ namespace EconomyMakesSense
                 json.Append(",\"productionPerMonth\":").Append(row.productionPerMonth.ToString(CultureInfo.InvariantCulture));
                 json.Append(",\"asMaterialPerMonth\":").Append(row.asMaterialPerMonth.ToString(CultureInfo.InvariantCulture));
                 json.Append(",\"retailSellsPerMonth\":").Append(row.retailSellsPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"importPerMonth\":").Append(row.importPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"exportPerMonth\":").Append(row.exportPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"atStoresPerMonth\":").Append(row.atStoresPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"onlinePerMonth\":").Append(row.onlinePerMonth.ToString(CultureInfo.InvariantCulture));
                 json.Append(",\"warehouseStored\":").Append(row.warehouseStored.ToString(CultureInfo.InvariantCulture));
                 json.Append(",\"industrialStored\":").Append(row.industrialStored.ToString(CultureInfo.InvariantCulture));
                 json.Append(",\"retailStored\":").Append(row.retailStored.ToString(CultureInfo.InvariantCulture));
@@ -718,6 +826,215 @@ namespace EconomyMakesSense
                 json.Append("]}");
             }
             return json.Append("]}").ToString();
+        }
+
+        private static string SerializeTradeRows(List<EconomyProductionRow> rows)
+        {
+            var json = new StringBuilder("{\"rows\":[");
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (i > 0) json.Append(',');
+                EconomyProductionRow row = rows[i];
+                json.Append("{\"resource\":"); AppendJsonString(json, row.resource);
+                json.Append(",\"name\":"); AppendJsonString(json, row.name);
+                json.Append(",\"icon\":"); AppendJsonString(json, row.icon);
+                json.Append(",\"consumer\":").Append(row.consumer ? "true" : "false");
+                json.Append(",\"category\":"); AppendJsonString(json, row.category);
+                json.Append(",\"categoryOrder\":").Append(row.categoryOrder.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"productionPerMonth\":").Append(row.productionPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"importPerMonth\":").Append(row.importPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"exportPerMonth\":").Append(row.exportPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"asMaterialPerMonth\":").Append(row.asMaterialPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"retailSellsPerMonth\":").Append(row.retailSellsPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"atStoresPerMonth\":").Append(row.atStoresPerMonth.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"onlinePerMonth\":").Append(row.onlinePerMonth.ToString(CultureInfo.InvariantCulture));
+                double outputValue = row.productionPerMonth > 0 ? row.productionPerMonth * row.industrialUnitPrice : 0;
+                double importValue = row.importPerMonth > 0 ? row.importPerMonth * (row.industrialUnitPrice + row.buyTradeCostPerUnit) : 0;
+                double exportValue = row.exportPerMonth > 0 ? row.exportPerMonth * Math.Max(0, row.industrialUnitPrice - row.sellTradeCostPerUnit) : 0;
+                double materialValue = row.asMaterialPerMonth > 0 ? row.asMaterialPerMonth * (row.industrialUnitPrice + row.buyTradeCostPerUnit) : 0;
+                double retailValue = row.retailSellsPerMonth > 0 ? row.retailSellsPerMonth * (row.retailUnitPrice + row.buyTradeCostPerUnit) : 0;
+                double atStoresValue = row.atStoresPerMonth > 0 ? row.atStoresPerMonth * (row.retailUnitPrice + row.buyTradeCostPerUnit) : 0;
+                double onlineValue = row.onlinePerMonth > 0 ? row.onlinePerMonth * (row.retailUnitPrice + row.buyTradeCostPerUnit) : 0;
+                json.Append(",\"productionValue\":").Append(outputValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"importValue\":").Append(importValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"exportValue\":").Append(exportValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"asMaterialValue\":").Append(materialValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"retailSellsValue\":").Append(retailValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"atStoresValue\":").Append(atStoresValue.ToString(CultureInfo.InvariantCulture));
+                json.Append(",\"onlineValue\":").Append(onlineValue.ToString(CultureInfo.InvariantCulture));
+                json.Append('}');
+            }
+            return json.Append("]}").ToString();
+        }
+
+        private List<EconomyProductionRow> GetMonthlyTradeRows(List<EconomyProductionRow> averageRows, bool lastMonth)
+        {
+            EconomyMonthlyCollectorSystem collector = World.GetExistingSystemManaged<EconomyMonthlyCollectorSystem>();
+            var rows = new List<EconomyProductionRow>(averageRows.Count);
+            float atStoresShare = GetAtStoresShare();
+            foreach (EconomyProductionRow average in averageRows)
+            {
+                Resource resource = (Resource)Enum.Parse(typeof(Resource), average.resource);
+                EconomyMonthlyResourceTotals totals = default;
+                bool hasTotals = collector != null && collector.TryGetTotals(resource, lastMonth, out totals);
+                EconomyMonthlyCatalogSnapshot snapshot = default;
+                bool hasSnapshot = collector != null && collector.TryGetCatalogSnapshot(resource, lastMonth, out snapshot);
+                int atStores = hasTotals ? Mathf.RoundToInt(totals.retail * atStoresShare) : (lastMonth ? -1 : 0);
+                rows.Add(new EconomyProductionRow
+                {
+                    resource = average.resource,
+                    name = average.name,
+                    icon = average.icon,
+                    consumer = average.consumer,
+                    category = average.category,
+                    categoryOrder = average.categoryOrder,
+                    productionPerMonth = hasTotals ? totals.production : (lastMonth ? -1 : 0),
+                    importPerMonth = hasTotals ? totals.imports : (lastMonth ? -1 : 0),
+                    exportPerMonth = hasTotals ? totals.exports : (lastMonth ? -1 : 0),
+                    asMaterialPerMonth = hasTotals ? totals.material : (lastMonth ? -1 : 0),
+                    retailSellsPerMonth = hasTotals ? totals.retail : (lastMonth ? -1 : 0),
+                    atStoresPerMonth = hasTotals ? atStores : (lastMonth ? -1 : 0),
+                    onlinePerMonth = hasTotals ? totals.retail - atStores : (lastMonth ? -1 : 0),
+                    industrialUnitPrice = hasSnapshot ? snapshot.IndustrialPrice : (lastMonth ? 0 : average.industrialUnitPrice),
+                    retailUnitPrice = hasSnapshot ? snapshot.IndustrialPrice + snapshot.RetailMarkup : (lastMonth ? 0 : average.retailUnitPrice),
+                    buyTradeCostPerUnit = hasSnapshot ? snapshot.BuyTradeCost : (lastMonth ? 0 : average.buyTradeCostPerUnit),
+                    sellTradeCostPerUnit = hasSnapshot ? snapshot.SellTradeCost : (lastMonth ? 0 : average.sellTradeCostPerUnit)
+                });
+            }
+            return rows;
+        }
+
+        private List<EconomyProductionRow> GetMonthlyProductionRows(List<EconomyProductionRow> averageRows, bool lastMonth)
+        {
+            EconomyMonthlyCollectorSystem collector = World.GetExistingSystemManaged<EconomyMonthlyCollectorSystem>();
+            var rows = new List<EconomyProductionRow>(averageRows.Count);
+            foreach (EconomyProductionRow average in averageRows)
+            {
+                Resource resource = (Resource)Enum.Parse(typeof(Resource), average.resource);
+                EconomyMonthlyResourceTotals totals = default;
+                bool hasTotals = collector != null && collector.TryGetTotals(resource, lastMonth, out totals);
+                EconomyMonthlyCatalogSnapshot snapshot = default;
+                bool hasSnapshot = collector != null && collector.TryGetCatalogSnapshot(resource, lastMonth, out snapshot);
+                EconomyResourceAmount[] inputs = new EconomyResourceAmount[average.inputResources?.Length ?? 0];
+                for (int index = 0; index < inputs.Length; index++)
+                {
+                    EconomyResourceAmount input = average.inputResources[index];
+                    int amount = 0;
+                    if (collector != null)
+                        collector.TryGetInputTotal(resource, (Resource)Enum.Parse(typeof(Resource), input.name), lastMonth, out amount);
+                    inputs[index] = new EconomyResourceAmount { name = input.name, icon = input.icon, amount = amount };
+                }
+                var recipes = new EconomyRecipe[average.recipes?.Length ?? 0];
+                for (int recipeIndex = 0; recipeIndex < recipes.Length; recipeIndex++)
+                {
+                    EconomyRecipe recipe = average.recipes[recipeIndex];
+                    var recipeInputs = new EconomyResourceAmount[recipe.inputs?.Length ?? 0];
+                    for (int inputIndex = 0; inputIndex < recipeInputs.Length; inputIndex++)
+                    {
+                        EconomyResourceAmount input = recipe.inputs[inputIndex];
+                        int amount = 0;
+                        if (collector != null)
+                            collector.TryGetInputTotal(resource, (Resource)Enum.Parse(typeof(Resource), input.name), lastMonth, out amount);
+                        recipeInputs[inputIndex] = new EconomyResourceAmount { name = input.name, icon = input.icon, amount = amount };
+                    }
+                    recipes[recipeIndex] = new EconomyRecipe
+                    {
+                        inputs = recipe.inputs,
+                        output = recipe.output,
+                        productionPerMonthPerWorker = recipe.productionPerMonthPerWorker,
+                        resourcesUsedPerMonth = recipeInputs
+                    };
+                }
+                rows.Add(new EconomyProductionRow
+                {
+                    resource = average.resource,
+                    name = average.name,
+                    icon = average.icon,
+                    consumer = average.consumer,
+                    category = average.category,
+                    categoryOrder = average.categoryOrder,
+                    productionPerMonth = hasTotals ? totals.production : (lastMonth ? -1 : 0),
+                    asMaterialPerMonth = hasTotals ? totals.material : (lastMonth ? -1 : 0),
+                    retailSellsPerMonth = hasTotals ? totals.retail : (lastMonth ? -1 : 0),
+                    importPerMonth = hasTotals ? totals.imports : (lastMonth ? -1 : 0),
+                    exportPerMonth = hasTotals ? totals.exports : (lastMonth ? -1 : 0),
+                    atStoresPerMonth = average.atStoresPerMonth,
+                    onlinePerMonth = average.onlinePerMonth,
+                    warehouseStored = hasSnapshot ? snapshot.warehouseStock : (lastMonth ? -1 : average.warehouseStored),
+                    industrialStored = hasSnapshot ? snapshot.industrialStock : (lastMonth ? -1 : average.industrialStored),
+                    retailStored = hasSnapshot ? snapshot.retailStock : (lastMonth ? -1 : average.retailStored),
+                    cargoTerminalStored = hasSnapshot ? snapshot.cargoTerminalStock : (lastMonth ? -1 : average.cargoTerminalStored),
+                    workers = average.workers,
+                    companies = average.companies,
+                    recipes = recipes,
+                    resourcesUsedPerMonth = inputs,
+                    inputResources = inputs
+                });
+            }
+            return rows;
+        }
+
+        private List<EconomyPriceRow> GetMonthlyPriceRows(List<EconomyPriceRow> averageRows, bool lastMonth)
+        {
+            EconomyMonthlyCollectorSystem collector = World.GetExistingSystemManaged<EconomyMonthlyCollectorSystem>();
+            var rows = new List<EconomyPriceRow>(averageRows.Count);
+            foreach (EconomyPriceRow average in averageRows)
+            {
+                Resource resource = (Resource)Enum.Parse(typeof(Resource), average.resource);
+                EconomyMonthlyCatalogSnapshot snapshot = default;
+                bool hasSnapshot = collector != null && collector.TryGetCatalogSnapshot(resource, lastMonth, out snapshot);
+                rows.Add(new EconomyPriceRow
+                {
+                    resource = average.resource,
+                    name = average.name,
+                    icon = average.icon,
+                    consumer = average.consumer,
+                    category = average.category,
+                    categoryOrder = average.categoryOrder,
+                    currentPrice = hasSnapshot ? snapshot.IndustrialPrice + snapshot.RetailMarkup : (lastMonth ? -1 : average.currentPrice),
+                    initialPrice = hasSnapshot ? snapshot.IndustrialPrice : (lastMonth ? -1 : average.initialPrice),
+                    markup = hasSnapshot ? snapshot.RetailMarkup : (lastMonth ? -1 : average.markup),
+                    tradeCost = hasSnapshot ? snapshot.BuyTradeCost : (lastMonth ? -1 : average.tradeCost)
+                });
+            }
+            return rows;
+        }
+
+        private float GetAtStoresShare()
+        {
+            CitySystem citySystem = World.GetExistingSystemManaged<CitySystem>();
+            if (citySystem == null || !EntityManager.Exists(citySystem.City) || !EntityManager.HasComponent<Population>(citySystem.City)) return 1f;
+            int population = EntityManager.GetComponentData<Population>(citySystem.City).m_Population;
+            const float trafficReduction = 0.0004f;
+            const float inPersonScale = 14f;
+            const float inPersonOffset = 3f;
+            float trafficPopulation = Mathf.Sqrt(trafficReduction * population);
+            return Mathf.Clamp01(inPersonScale / Mathf.Max(1f, trafficPopulation * (trafficPopulation + inPersonOffset)));
+        }
+
+        private static List<EconomyProductionRow> CreateEmptyTradeRows(List<EconomyProductionRow> currentRows)
+        {
+            var rows = new List<EconomyProductionRow>(currentRows.Count);
+            foreach (EconomyProductionRow current in currentRows)
+            {
+                rows.Add(new EconomyProductionRow
+                {
+                    resource = current.resource,
+                    name = current.name,
+                    icon = current.icon,
+                    consumer = current.consumer,
+                    category = current.category,
+                    categoryOrder = current.categoryOrder,
+                    productionPerMonth = -1,
+                    importPerMonth = -1,
+                    exportPerMonth = -1,
+                    asMaterialPerMonth = -1,
+                    retailSellsPerMonth = -1,
+                    atStoresPerMonth = -1,
+                    onlinePerMonth = -1
+                });
+            }
+            return rows;
         }
 
         private static void AppendJsonResourceAmount(StringBuilder json, EconomyResourceAmount amount)
@@ -872,7 +1189,7 @@ namespace EconomyMakesSense
             inputs[resource] = current + amount;
         }
 
-        private Dictionary<Resource, float> GetAverageTradeCosts()
+        private Dictionary<Resource, float> GetAverageTradeCosts(bool useSellCost = false)
         {
             var totals = new Dictionary<Resource, float>();
             var counts = new Dictionary<Resource, int>();
@@ -884,11 +1201,12 @@ namespace EconomyMakesSense
                     for (int i = 0; i < costs.Length; i++)
                     {
                         TradeCost cost = costs[i];
-                        if (cost.m_BuyCost <= 0 || cost.m_Resource == Resource.NoResource)
+                        float value = useSellCost ? cost.m_SellCost : cost.m_BuyCost;
+                        if (value < 0 || cost.m_Resource == Resource.NoResource)
                             continue;
                         totals.TryGetValue(cost.m_Resource, out float total);
                         counts.TryGetValue(cost.m_Resource, out int count);
-                        totals[cost.m_Resource] = total + cost.m_BuyCost;
+                        totals[cost.m_Resource] = total + value;
                         counts[cost.m_Resource] = count + 1;
                     }
                 }
@@ -946,6 +1264,41 @@ namespace EconomyMakesSense
                 RefreshCatalog(detailedDiagnostics: true);
         }
 
+        private void SetTradePeriod(string value)
+        {
+            if (Mod.Settings == null || (value != "average" && value != "this" && value != "last"))
+                return;
+
+            Mod.Settings.TradePeriod = value;
+            Mod.Settings.ApplyAndSave();
+            m_TradePeriod.Update(value);
+            TimeSystem timeSystem = World.GetExistingSystemManaged<TimeSystem>();
+            DateTime date = timeSystem != null ? timeSystem.GetCurrentDateTime() : DateTime.MinValue;
+            if (m_DialogOpen.value)
+                UpdateTradeMonthLabel(date, value);
+            if (m_DialogOpen.value)
+                RefreshCatalog();
+        }
+
+        private void UpdateTradeMonthLabel(DateTime currentDate, string period)
+        {
+            string label = FormatTradeMonthLabel(currentDate, period);
+            if (label == m_LastTradeMonthLabel)
+                return;
+            m_LastTradeMonthLabel = label;
+            m_TradeMonthLabel.Update(label);
+        }
+
+        private static string FormatTradeMonthLabel(DateTime currentDate, string period)
+        {
+            if (period == "average")
+                return "Average";
+            if (currentDate == DateTime.MinValue)
+                return period == "last" ? "Last Month" : "This Month";
+            DateTime displayDate = period == "last" ? currentDate.AddMonths(-1) : currentDate;
+            return displayDate.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        }
+
         private void SetActiveTab(string value)
         {
             if (Mod.Settings == null || !IsValidTab(value))
@@ -958,7 +1311,7 @@ namespace EconomyMakesSense
 
         private static bool IsValidTab(string value)
         {
-            return value == "production" || value == "prices" || value == "storage";
+            return value == "production" || value == "prices" || value == "storage" || value == "trade";
         }
 
         private void SetResourceFilter(string value)
@@ -980,7 +1333,9 @@ namespace EconomyMakesSense
 
             bool prices = parts[0] == "prices";
             bool production = parts[0] == "production";
-            if (!prices && !production && parts[0] != "storage") return;
+            bool storage = parts[0] == "storage";
+            bool trade = parts[0] == "trade";
+            if (!prices && !production && !storage && !trade) return;
             int positionX = Math.Max(0, x);
             int positionY = Math.Max(0, y);
             if (prices)
@@ -997,12 +1352,19 @@ namespace EconomyMakesSense
                 m_ProductionDialogX.Update(positionX);
                 m_ProductionDialogY.Update(positionY);
             }
-            else
+            else if (storage)
             {
                 Mod.Settings.StorageDialogX = positionX;
                 Mod.Settings.StorageDialogY = positionY;
                 m_StorageDialogX.Update(positionX);
                 m_StorageDialogY.Update(positionY);
+            }
+            else
+            {
+                Mod.Settings.TradeDialogX = positionX;
+                Mod.Settings.TradeDialogY = positionY;
+                m_TradeDialogX.Update(positionX);
+                m_TradeDialogY.Update(positionY);
             }
             Mod.Settings.DialogX = positionX;
             Mod.Settings.DialogY = positionY;
@@ -1018,7 +1380,9 @@ namespace EconomyMakesSense
 
             bool prices = parts[0] == "prices";
             bool production = parts[0] == "production";
-            if (!prices && !production && parts[0] != "storage") return;
+            bool storage = parts[0] == "storage";
+            bool trade = parts[0] == "trade";
+            if (!prices && !production && !storage && !trade) return;
             int dialogWidth = Math.Max(320, Math.Min(width, 4096));
             int dialogHeight = Math.Max(200, Math.Min(height, 4096));
             if (prices)
@@ -1035,12 +1399,19 @@ namespace EconomyMakesSense
                 m_ProductionDialogWidth.Update(dialogWidth);
                 m_ProductionDialogHeight.Update(dialogHeight);
             }
-            else
+            else if (storage)
             {
                 Mod.Settings.StorageDialogWidth = dialogWidth;
                 Mod.Settings.StorageDialogHeight = dialogHeight;
                 m_StorageDialogWidth.Update(dialogWidth);
                 m_StorageDialogHeight.Update(dialogHeight);
+            }
+            else
+            {
+                Mod.Settings.TradeDialogWidth = dialogWidth;
+                Mod.Settings.TradeDialogHeight = dialogHeight;
+                m_TradeDialogWidth.Update(dialogWidth);
+                m_TradeDialogHeight.Update(dialogHeight);
             }
             Mod.Settings.DialogWidth = dialogWidth;
             Mod.Settings.DialogHeight = dialogHeight;

@@ -76,6 +76,21 @@ namespace EconomyMakesSense
         [SettingsUIHidden]
         public int StorageDialogHeight { get; set; } = -1;
 
+        [SettingsUIHidden]
+        public int TradeDialogX { get; set; } = -1;
+
+        [SettingsUIHidden]
+        public int TradeDialogY { get; set; } = -1;
+
+        [SettingsUIHidden]
+        public int TradeDialogWidth { get; set; } = -1;
+
+        [SettingsUIHidden]
+        public int TradeDialogHeight { get; set; } = -1;
+
+        [SettingsUIHidden]
+        public string TradePeriod { get; set; } = "average";
+
         [SettingsUISection(kMainSection)]
         [SettingsUISlider(min = 80, max = 200, step = 5)]
         public int DialogFontSize { get; set; } = 100;
@@ -102,6 +117,11 @@ namespace EconomyMakesSense
             StorageDialogY = -1;
             StorageDialogWidth = -1;
             StorageDialogHeight = -1;
+            TradeDialogX = -1;
+            TradeDialogY = -1;
+            TradeDialogWidth = -1;
+            TradeDialogHeight = -1;
+            TradePeriod = "average";
             DialogFontSize = 100;
         }
     }
